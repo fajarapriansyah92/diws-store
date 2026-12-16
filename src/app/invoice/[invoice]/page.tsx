@@ -32,6 +32,9 @@ export default async function InvoiceDetailPage({
 
   const { order, progressLogs, review } = detail;
   const isAdmin = user?.role === 'admin';
+  if (order.user_id !== null && (!user || (user.id !== order.user_id && !isAdmin))) {
+    notFound();
+  }
   const isOwnerOrGuest = order.user_id === null || (user && (user.id === order.user_id || isAdmin));
   const canReview = Boolean(isOwnerOrGuest && order.order_status === 'completed' && !review);
 
