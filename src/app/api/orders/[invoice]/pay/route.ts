@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
-import { confirmOrderPayment, submitOrderPaymentProof } from '@/lib/db';
+import { confirmOrderPayment, getOrderByInvoice, submitOrderPaymentProof } from '@/lib/db';
 
 export async function POST(
   request: Request,
@@ -8,6 +8,16 @@ export async function POST(
 ) {
   const { invoice } = await context.params;
   const user = await getCurrentUser();
+  const detail = await getOrderByInvoice(invoice);
+  if (!detail) {
+    return NextResponse.json({ message: 'Nomor invoice tidak ditemukan.' }, { status: 404 });
+  }
+  if (
+    detail.order.user_id !== null &&
+    (!user || (user.id !== detail.order.user_id && user.role !== 'admin'))
+  ) {
+    return NextResponse.json({ message: 'Akses ditolak. Invoice ini bukan milik akun Anda.' }, { status: 403 });
+  }
 
   let mode = 'submit_proof';
   let proofNote = '';
@@ -20,6 +30,12 @@ export async function POST(
   }
 
   // 1) Verifikasi Lunas oleh Role Admin atau Simulasi Webhook QRIS Otomatis
+  if (mode === 'simulate_qris' && process.env.NODE_ENV === 'production') {
+    return NextResponse.json({ message: 'Simulasi pembayaran hanya tersedia di development.' }, { status: 403 });
+  }
+  if (mode === 'verify_admin' && user?.role !== 'admin') {
+    return NextResponse.json({ message: 'Akses ditolak. Khusus Administrator.' }, { status: 403 });
+  }
   if ((mode === 'verify_admin' && user?.role === 'admin') || mode === 'simulate_qris') {
     const label =
       mode === 'verify_admin'
