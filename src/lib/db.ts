@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import bcrypt from 'bcryptjs';
+import { randomBytes } from 'node:crypto';
 import { neon } from '@neondatabase/serverless';
 import type {
   UserRecord,
@@ -38,14 +39,19 @@ export function isNeonPostgresActive(): boolean {
 // Data awal operasional DIWS STORE saat database pertama kali diinisialisasi
 function buildInitialSeed(): LocalStore {
   const now = new Date().toISOString();
-  const adminHash = bcrypt.hashSync('admin123', 10);
+  const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase() || 'admin@diwsstore.id';
+  const adminPassword = process.env.ADMIN_PASSWORD || 'admin123';
+  if (process.env.NODE_ENV === 'production' && (!process.env.ADMIN_EMAIL || !process.env.ADMIN_PASSWORD || adminPassword.length < 16)) {
+    throw new Error('ADMIN_EMAIL dan ADMIN_PASSWORD (minimal 16 karakter) wajib diatur saat production.');
+  }
+  const adminHash = bcrypt.hashSync(adminPassword, 10);
   const memberHash = bcrypt.hashSync('member123', 10);
 
   const users: UserRecord[] = [
     {
       id: 1,
       name: 'Administrator DIWS',
-      email: 'admin@diwsstore.id',
+      email: adminEmail,
       phone: '081288990011',
       password_hash: adminHash,
       role: 'admin',
@@ -613,7 +619,7 @@ async function getPgSql() {
     await sql`
       CREATE TABLE IF NOT EXISTS orders (
         id SERIAL PRIMARY KEY,
-        invoice_number VARCHAR(40) UNIQUE NOT NULL,
+        invoice_number VARCHAR(64) UNIQUE NOT NULL,
         user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
         customer_name VARCHAR(120),
         customer_phone VARCHAR(30),
@@ -645,6 +651,7 @@ async function getPgSql() {
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )
     `;
+    await sql`ALTER TABLE orders ALTER COLUMN invoice_number TYPE VARCHAR(64)`;
     await sql`ALTER TABLE orders ALTER COLUMN user_id DROP NOT NULL`;
     await sql`ALTER TABLE orders ALTER COLUMN payment_status TYPE VARCHAR(30)`;
     await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS customer_name VARCHAR(120)`;
@@ -736,6 +743,34 @@ async function getPgSql() {
           VALUES (${r.order_id}, ${r.user_id}, ${r.package_id}, ${r.rating}, ${r.comment}, ${r.admin_reply})
         `;
       }
+    }
+    if (process.env.NODE_ENV === 'production') {
+      const adminEmail = process.env.ADMIN_EMAIL!.trim().toLowerCase();
+      const adminPassword = process.env.ADMIN_PASSWORD!;
+      const adminHash = bcrypt.hashSync(adminPassword, 10);
+
+      // Invalidate the publicly documented demo admin account on databases seeded by older versions.
+      await sql`
+        UPDATE users
+        SET email = 'disabled-demo-admin-' || id || '@invalid.local',
+            role = 'member',
+            password_hash = ${bcrypt.hashSync(randomBytes(32).toString('hex'), 10)}
+        WHERE LOWER(email) = 'admin@diwsstore.id' AND LOWER(email) <> ${adminEmail}
+      `;
+      await sql`
+        UPDATE users
+        SET email = 'disabled-demo-member-' || id || '@invalid.local',
+            password_hash = ${bcrypt.hashSync(randomBytes(32).toString('hex'), 10)}
+        WHERE LOWER(email) IN ('fadiwa@diwsstore.id', 'rizky.mlbb@gmail.com')
+          AND LOWER(email) <> ${adminEmail}
+      `;
+      await sql`
+        INSERT INTO users (name, email, phone, password_hash, role)
+        VALUES ('Administrator DIWS', ${adminEmail}, '', ${adminHash}, 'admin')
+        ON CONFLICT (email) DO UPDATE SET
+          password_hash = EXCLUDED.password_hash,
+          role = 'admin'
+      `;
     }
     pgBootstrapped = true;
   }
@@ -1063,8 +1098,7 @@ export async function createOrder(input: {
 
   const total_amount = Math.max(1000, subtotal - discount_amount);
   const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-  const randPart = Math.floor(1000 + Math.random() * 8999);
-  const invoice_number = `DIWS-${datePart}-${randPart}`;
+  const invoice_number = `DIWS-${datePart}-${randomBytes(16).toString('hex').toUpperCase()}`;
   const payment_code = buildPaymentCode(input.payment_method, input.user_phone);
 
   if (isNeonPostgresActive()) {

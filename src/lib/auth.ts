@@ -5,8 +5,12 @@ import type { SessionUser } from './types';
 export const AUTH_COOKIE = 'diws_session_token';
 
 function getJwtKey(): Uint8Array {
-  const secret = process.env.JWT_SECRET || 'diws-store-mlbb-jwt-secret-2026-fadiwa-241011700182';
-  return new TextEncoder().encode(secret);
+  const secret = process.env.JWT_SECRET;
+  if (process.env.NODE_ENV === 'production' && (!secret || secret.length < 32)) {
+    throw new Error('JWT_SECRET wajib diatur dengan minimal 32 karakter saat production.');
+  }
+  const resolvedSecret = secret || 'local-development-only-diws-store-secret';
+  return new TextEncoder().encode(resolvedSecret);
 }
 
 // Buat token JWT HMAC-SHA256 berisi profil & role pengguna (admin / member)
