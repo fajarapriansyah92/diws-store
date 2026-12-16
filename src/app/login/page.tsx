@@ -28,7 +28,8 @@ export default function LoginPage() {
       } else {
         const params = new URLSearchParams(window.location.search);
         const nextUrl = params.get('next');
-        router.push(nextUrl || data.redirectTo || '/member');
+        const safeNext = nextUrl?.startsWith('/') && !nextUrl.startsWith('//') ? nextUrl : null;
+        router.push(safeNext || data.redirectTo || '/member');
         router.refresh();
       }
     } catch {
@@ -94,7 +95,8 @@ export default function LoginPage() {
           <strong>Role User / Member</strong> (atau order langsung tanpa login via <em>Guest Checkout</em>).
         </p>
 
-        {/* 1-CLICK QUICK ROLE SWITCHER */}
+        {/* Demo shortcuts are available only on a local development server. */}
+        {process.env.NODE_ENV !== 'production' && <>
         <div className="mt-5 space-y-2">
           <p className="text-[11px] font-extrabold tracking-wider text-fuchsia-300 uppercase">
             Akses Cepat 1-Klik (Pilih Role Demo / Operasional):
@@ -139,6 +141,7 @@ export default function LoginPage() {
             </button>
           </div>
         </div>
+        </>}
 
         {error && (
           <div className="mt-4 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs font-semibold text-rose-300">
@@ -162,7 +165,7 @@ export default function LoginPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@diwsstore.id atau fadiwa@diwsstore.id"
+                placeholder="nama@email.com"
                 className="w-full rounded-xl border border-purple-500/35 bg-[#0C0618] py-2.5 pr-3.5 pl-10 text-sm text-white placeholder-purple-400/45 focus:border-fuchsia-400 focus:outline-none"
               />
             </div>
