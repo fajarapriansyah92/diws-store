@@ -163,7 +163,7 @@ export default function InvoiceActionsClient({
                 <ShieldCheck className="h-4 w-4" />
                 <span>✔ ACC Lunas Sekarang (Role Admin)</span>
               </button>
-            ) : (
+            ) : process.env.NODE_ENV !== 'production' ? (
               <button
                 type="button"
                 disabled={paying}
@@ -173,7 +173,7 @@ export default function InvoiceActionsClient({
                 <Zap className="h-3.5 w-3.5 text-amber-300" />
                 <span>Simulasi Callback QRIS Otomatis (Demo)</span>
               </button>
-            )}
+            ) : null}
           </div>
         </div>
       )}
