@@ -10,11 +10,8 @@ Aplikasi web multi-role (**Administrator** & **Member/User**) untuk layanan Top-
   1. **Production Cloud (Vercel 24/7 Gratis):** **Neon Serverless PostgreSQL** (`@neondatabase/serverless`) — tabel & data awal otomatis dibuat saat pertama kali berjalan.
   2. **Local Development:** Penyimpanan JSON otomatis (`data/local-db.json`) apabila variabel `DATABASE_URL` belum diisi.
 
-## Akun Bawaan
-| Role | Email | Password |
-| :--- | :--- | :--- |
-| **Administrator** | `admin@diwsstore.id` | `admin123` |
-| **Member / Pelanggan** | `fadiwa@diwsstore.id` | `member123` |
+## Akun Demo Lokal
+Untuk pengembangan lokal, database JSON awal menyediakan akun demo. Jangan gunakan akun demo atau kredensial yang sama pada deployment production. Di production, atur `ADMIN_EMAIL`, `ADMIN_PASSWORD` (minimal 16 karakter), dan `JWT_SECRET` (minimal 32 karakter) sebagai environment variables. Akun admin lama `admin@diwsstore.id` akan dinonaktifkan saat bootstrap database production.
 
 ## Menjalankan di Komputer Lokal
 ```bash
@@ -36,4 +33,4 @@ Buka `http://localhost:3000`.
    ```
 2. Login ke [Vercel](https://vercel.com), klik **Add New... -> Project**, lalu import repository `diws-store`.
 3. Untuk database permanen gratis: buka tab **Storage** di project Vercel -> pilih **Neon (Serverless Postgres)** -> klik **Connect** (Vercel otomatis mengisi `DATABASE_URL` dan `POSTGRES_URL`).
-4. Tambahkan Environment Variable `JWT_SECRET` (isi string acak minimal 32 karakter), lalu klik **Deploy**.
+4. Tambahkan Environment Variables `JWT_SECRET` (acak minimal 32 karakter), `ADMIN_EMAIL`, dan `ADMIN_PASSWORD` (unik minimal 16 karakter), lalu klik **Deploy**.
